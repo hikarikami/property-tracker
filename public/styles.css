@@ -1,0 +1,16 @@
+/* The whole UI is built from daisyUI components + Tailwind utility classes
+   (see index.html / app.js) — this file only carries a brand color
+   override. daisyUI's own theme variables are set inside `@layer base`
+   (confirmed via the daisyui npm package's shipped CSS), and any rule NOT
+   inside a named layer always wins over a layered one regardless of
+   selector specificity (per the CSS Cascade Layers spec) — so this plain,
+   unlayered :root override reliably beats daisyUI's default theme colors
+   without needing `!important` or extra specificity. */
+:root {
+  --color-primary: #b5582c;
+  --color-primary-content: #ffffff;
+}
+
+body {
+  min-height: 100vh;
+}

@@ -1,0 +1,26 @@
+{
+  "name": "property-tracker",
+  "version": "1.0.0",
+  "description": "Local app for tracking rental property listings (street, suburb, price, flooring, AC, commute, walkability, etc.), with an optional sync to a Turso (libSQL) cloud database.",
+  "main": "server/index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "dev": "node --env-file-if-exists=.env server/index.js",
+    "add": "node --env-file=.env scripts/add_property.js",
+    "image": "node --env-file=.env scripts/download_image.js",
+    "update": "node --env-file=.env scripts/update_property.js",
+    "list": "node --env-file=.env scripts/list_properties.js",
+    "enrich": "node --env-file=.env scripts/enrich_property.js"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.15.0",
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "vercel": "^54.14.5"
+  }
+}

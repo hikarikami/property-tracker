@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Secrets and machine-specific environment files
+.env
+.env.*
+!.env.example
+
+# Local tool/deployment state
+.vercel/
+.claude/settings.local.json
+.DS_Store
+
+# Personal criteria (copy from the tracked example)
+CRITERIA.md
+
+# Local databases and SQLite sidecar files
+data/*.db
+data/*.db-*
+data/*.sqlite
+data/*.sqlite-*
+
+# Property-specific images and source documents
+data/images/*
+!data/images/.gitkeep
+public/*.pdf
+
+properties/*
+!properties/.gitkeep
+!properties/pending/
+!properties/processed/
+properties/pending/*
+!properties/pending/.gitkeep
+properties/processed/*
+!properties/processed/.gitkeep

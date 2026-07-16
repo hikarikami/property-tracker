@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Property Tracker</title>
+<!-- daisyUI (Tailwind CSS components) via CDN, no build step. The whole UI
+     below is built from daisyUI components + Tailwind utility classes —
+     styles.css only carries the brand color override and a couple of truly
+     bespoke bits (icon stat row, floating tooltip) that have no daisyUI
+     equivalent. -->
+<link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="styles.css?v=20260626-6" />
+</head>
+<body class="bg-base-200 text-base-content text-sm">
+  <header class="px-4 sm:px-8 pt-6 pb-4">
+    <div class="flex items-center justify-between gap-4 mb-2">
+      <h1 class="text-xl font-semibold mb-1">Property Tracker</h1>
+      <div class="flex items-center gap-2 shrink-0">
+        <details class="dropdown dropdown-end" id="settingsDropdown">
+          <summary class="btn btn-sm btn-square btn-soft btn-neutral" aria-label="Settings">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          </summary>
+          <ul class="menu dropdown-content w-48 rounded-box bg-base-100 p-2 shadow-lg border border-base-300 z-[80] mt-1">
+            <li><button type="button" id="copyJsonBtn">Copy JSON</button></li>
+          </ul>
+        </details>
+        <button id="compareBtn" class="btn btn-sm btn-soft btn-neutral shrink-0">Compare</button>
+        <button id="addManualBtn" class="btn btn-primary btn-sm shrink-0">+ Add manually</button>
+      </div>
+    </div>
+    <div>
+      <p class="text-xs text-base-content/60">Paste a realestate.com.au link to Claude in chat to add a property — it'll scrape what it can and ask you for the rest. Click any row to edit it.</p>
+    </div>
+  </header>
+
+  <main class="px-4 sm:px-8 pb-12">
+    <div class="flex flex-wrap items-center gap-3 mb-4">
+      <label class="input input-sm min-w-0 flex-1 basis-44 sm:flex-none sm:w-64">
+        <svg class="h-[1em] opacity-50" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+          <g stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5" fill="none" stroke="currentColor">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </g>
+        </svg>
+        <input id="searchInput" type="search" class="grow" placeholder="Search street, suburb..." />
+      </label>
+      <select id="statusFilter" class="select select-sm min-w-0 flex-1 basis-36 sm:flex-none sm:w-44">
+        <option value="">All statuses</option>
+      </select>
+      <label class="label h-8 shrink-0 gap-2 px-0 text-xs text-base-content/70">
+        <input id="hideArchivedToggle" type="checkbox" class="toggle toggle-sm toggle-primary" checked />
+        <span class="whitespace-nowrap">Hide archived</span>
+      </label>
+      <span class="h-4 w-px bg-base-content/15 shrink-0"></span>
+      <div class="flex h-8 shrink-0 items-center gap-2 text-xs text-base-content/70">
+        <span class="whitespace-nowrap">CBD ≤</span>
+        <input id="distanceFilter" type="range" min="2" max="14" step="2" value="14" class="range range-xs range-primary w-24" />
+        <span id="distanceLabel" class="w-12 font-medium whitespace-nowrap">Any</span>
+      </div>
+      <div class="flex w-full items-center justify-between gap-3 sm:ml-auto sm:w-auto sm:justify-end">
+        <span class="text-xs text-base-content/50 whitespace-nowrap" id="countLabel"></span>
+        <div class="join shrink-0">
+          <input class="join-item btn btn-sm" type="radio" name="viewMode" value="list" aria-label="List" checked />
+          <input class="join-item btn btn-sm" type="radio" name="viewMode" value="card" aria-label="Cards" />
+        </div>
+      </div>
+    </div>
+
+    <div id="listView" class="-mx-4 sm:mx-0 bg-base-100 border-y sm:border border-base-300 sm:rounded-box overflow-x-auto">
+      <table id="propertyTable" class="table">
+        <thead>
+          <tr>
+            <th data-sort="is_favourite" class="cursor-pointer text-center" title="Favourite">★</th>
+            <th data-sort="suitability_rating" class="cursor-pointer">Rank</th>
+            <th data-sort="street_address" class="cursor-pointer">Address</th>
+            <th data-sort="rental_price_weekly" class="cursor-pointer">Rent / wk</th>
+            <th data-sort="property_type" class="cursor-pointer">Type</th>
+            <th data-sort="flooring_type" class="cursor-pointer">Flooring</th>
+            <th>AC</th>
+            <th data-sort="floor_area_sqm" class="cursor-pointer">Floor (sqm)</th>
+            <th>Outdoor</th>
+            <th data-sort="commute_minutes" class="cursor-pointer">Commute</th>
+            <th data-sort="walkability_rating" class="cursor-pointer">Walkability</th>
+            <th data-sort="next_inspection_at" class="cursor-pointer">Next Inspection</th>
+            <th>Pros</th>
+            <th>Cons</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="propertyTbody">
+        </tbody>
+      </table>
+    </div>
+
+    <div id="cardView" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" hidden>
+    </div>
+
+    <div id="emptyState" class="bg-base-100 border border-base-300 rounded-box p-12 text-center text-base-content/60" hidden>
+      <p>No properties yet.</p>
+      <p class="text-xs">Paste a realestate.com.au link in chat with Claude, or use "Add manually" above.</p>
+    </div>
+  </main>
+
+  <div id="modalBackdrop" class="modal">
+    <div class="modal-box max-w-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-4">
+        <h2 id="modalTitle" class="text-base font-semibold">Edit property</h2>
+        <button id="modalClose" type="button" class="btn btn-sm btn-circle btn-ghost" aria-label="Close">✕</button>
+      </div>
+      <form id="propertyForm">
+        <input type="hidden" id="f_id" />
+
+        <div class="grid grid-cols-2 gap-3">
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Street address</legend>
+            <input id="f_street_address" class="input w-full" required />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Suburb</legend>
+            <input id="f_suburb" class="input w-full" required />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">State</legend>
+            <input id="f_state" maxlength="3" class="input w-full" />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Postcode</legend>
+            <input id="f_postcode" maxlength="4" class="input w-full" />
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Rent ($/wk)</legend>
+            <input id="f_rental_price_weekly" type="number" step="1" class="input w-full" />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Bedrooms</legend>
+            <input id="f_bedrooms" type="number" step="1" class="input w-full" />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Bathrooms</legend>
+            <input id="f_bathrooms" type="number" step="1" class="input w-full" />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Parking</legend>
+            <input id="f_parking" type="number" step="1" class="input w-full" />
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Property type</legend>
+            <select id="f_property_type" class="select w-full">
+              <option value="">—</option>
+              <option value="house">House</option>
+              <option value="townhouse">Townhouse</option>
+              <option value="unit_single_floor">Unit - SFB</option>
+              <option value="unit_multi_floor">Unit - MFB</option>
+              <option value="apartment">Apartment</option>
+              <option value="other">Other</option>
+            </select>
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Flooring</legend>
+            <select id="f_flooring_type" class="select w-full">
+              <option value="">—</option>
+              <option value="no_carpet">No carpet</option>
+              <option value="some_carpet">Some carpet</option>
+              <option value="full_carpet">Full carpet</option>
+              <option value="unknown">Unknown</option>
+            </select>
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">AC type</legend>
+            <input id="f_ac_type" placeholder="e.g. ducted, split system, none" class="input w-full" />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Status</legend>
+            <select id="f_status" class="select w-full">
+              <option value="considering">Considering</option>
+              <option value="inspecting">Inspecting</option>
+              <option value="applied">Applied</option>
+              <option value="didnt_like">Didn't like</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Floor area (sqm, est.)</legend>
+            <input id="f_floor_area_sqm" type="number" step="1" class="input w-full" />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Land area (sqm)</legend>
+            <input id="f_land_area_sqm" type="number" step="1" class="input w-full" />
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Commute (mins, public transport)</legend>
+            <input id="f_commute_minutes" type="number" step="1" class="input w-full" />
+          </fieldset>
+          <label class="label gap-2 self-end pb-2 col-span-2 sm:col-span-1 whitespace-normal">
+            <input id="f_commute_is_estimate" type="checkbox" class="checkbox checkbox-sm" /> Commute time is an estimate
+          </label>
+
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Walkability — shops/cafes within ~15 min walk (0-10)</legend>
+            <input id="f_walkability_rating" type="number" step="1" min="0" max="10" class="input w-full" />
+          </fieldset>
+          <label class="label gap-2 self-end pb-2 col-span-2 sm:col-span-1 whitespace-normal">
+            <input id="f_walkability_is_estimate" type="checkbox" class="checkbox checkbox-sm" /> Walkability is an estimate
+          </label>
+
+          <fieldset class="fieldset col-span-2">
+            <legend class="fieldset-legend">Walkability basis (shown in the table tooltip)</legend>
+            <input id="f_walkability_basis" placeholder="e.g. nearest cafe is an 8 min / 600m walk" class="input w-full" />
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Suitability — overall fit vs. README criteria (0-10)</legend>
+            <input id="f_suitability_rating" type="number" step="1" min="0" max="10" class="input w-full" />
+          </fieldset>
+
+          <fieldset class="fieldset col-span-2">
+            <legend class="fieldset-legend">Suitability basis (shown in the table tooltip)</legend>
+            <textarea id="f_suitability_basis" rows="2" placeholder="Breakdown of which criteria matched/missed" class="textarea w-full"></textarea>
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Next inspection</legend>
+            <input id="f_next_inspection_at" type="datetime-local" class="input w-full" />
+            <label class="label mt-1 cursor-pointer justify-start gap-2 text-xs">
+              <input id="f_inspection_registered" type="checkbox" class="checkbox checkbox-sm" /> Registered for inspection
+            </label>
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Listing URL</legend>
+            <input id="f_listing_url" type="url" placeholder="https://www.realestate.com.au/..." class="input w-full" />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Thumbnail URL or path</legend>
+            <input id="f_thumbnail_path" placeholder="/images/xxxx.jpg" class="input w-full" />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Floorplan URL or path</legend>
+            <input id="f_floorplan_path" placeholder="/images/xxxx-floorplan.jpg" class="input w-full" />
+          </fieldset>
+
+          <div class="col-span-2 grid grid-cols-2 gap-4">
+            <div class="flex flex-col gap-1">
+              <span class="text-xs font-medium text-base-content/60">Photo</span>
+              <img id="f_thumbnail_preview" class="max-h-56 object-contain rounded border border-base-300 bg-base-200" hidden />
+              <span id="f_thumbnail_preview_empty" class="block text-center text-xs text-base-content/50 border border-dashed border-base-300 rounded py-6">No photo</span>
+            </div>
+            <div class="flex flex-col gap-1">
+              <span class="text-xs font-medium text-base-content/60">Floorplan</span>
+              <img id="f_floorplan_preview" class="max-h-56 object-contain rounded border border-base-300 bg-base-200" hidden />
+              <span id="f_floorplan_preview_empty" class="block text-center text-xs text-base-content/50 border border-dashed border-base-300 rounded py-6">No floorplan</span>
+            </div>
+          </div>
+
+          <fieldset class="fieldset col-span-2">
+            <legend class="fieldset-legend">Outdoor area</legend>
+            <textarea id="f_outdoor_description" rows="2" placeholder="e.g. Small courtyard + patio" class="textarea w-full"></textarea>
+          </fieldset>
+          <fieldset class="fieldset col-span-2">
+            <legend class="fieldset-legend">Pros</legend>
+            <textarea id="f_pros" rows="4" placeholder="• One bullet per line" class="textarea w-full"></textarea>
+          </fieldset>
+          <fieldset class="fieldset col-span-2">
+            <legend class="fieldset-legend">Cons</legend>
+            <textarea id="f_cons" rows="4" placeholder="• One bullet per line" class="textarea w-full"></textarea>
+          </fieldset>
+
+          <fieldset class="fieldset col-span-2">
+            <legend class="fieldset-legend">Notes</legend>
+            <textarea id="f_notes" rows="3" class="textarea w-full"></textarea>
+          </fieldset>
+        </div>
+
+        <div class="flex items-center gap-2 pt-4">
+          <button type="button" id="deleteBtn" class="btn btn-error btn-outline btn-sm">Delete</button>
+          <div class="flex-1"></div>
+          <button type="button" id="cancelBtn" class="btn btn-ghost btn-sm">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Compare modal -->
+  <div id="compareBackdrop" class="modal">
+    <div class="modal-box w-11/12 max-w-5xl h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-5">
+        <h2 class="text-base font-semibold">Compare properties</h2>
+        <button id="compareClose" type="button" class="btn btn-sm btn-circle btn-ghost" aria-label="Close">✕</button>
+      </div>
+      <!-- property pickers (replaced by JS with thumbnail-aware custom dropdowns) -->
+      <div class="grid grid-cols-2 gap-4 mb-5">
+        <div id="comparePickerA"></div>
+        <div id="comparePickerB"></div>
+      </div>
+      <!-- comparison body — filled by JS -->
+      <div id="compareBody"></div>
+    </div>
+  </div>
+
+  <script src="app.js?v=20260626-6"></script>
+</body>
+</html>
